@@ -1,0 +1,47 @@
+make_docs <- function() {
+  d <- tempfile("docs"); dir.create(d); dir.create(file.path(d, "sub"))
+  writeLines("A Hollywood blockbuster made by US studios.", file.path(d, "a.txt"))
+  writeLines("# Note\nA European art film shot in France.", file.path(d, "sub", "b.md"))
+  writeLines("<html><body><p>An Asian drama</p><script>x=1</script><p>from Japan</p></body></html>", file.path(d, "c.html"))
+  writeLines('{"id": 4, "text": "Something else entirely"}', file.path(d, "d.json"))
+  writeLines("{\\rtf1\\ansi{\\fonttbl\\f0 Arial;}\\f0 An Asian film\\par from Korea}", file.path(d, "e.rtf"))
+  if (requireNamespace("officer", quietly = TRUE)) {
+    doc <- officer::body_add_par(officer::read_docx(), "A European film from Germany.")
+    print(doc, target = file.path(d, "f.docx"))
+  }
+  grDevices::pdf(file.path(d, "g.pdf")); plot.new(); text(0.5, 0.5, "A Hollywood film from US studios"); grDevices::dev.off()
+  file.copy(file.path(tempdir(), "red.png"), file.path(d, "h.png"))
+  d
+}
+test_that("read_documents reads all supported formats", {
+  writeBin(jsonlite::base64_dec(llmcategorize:::.probe_png$red), file.path(tempdir(), "red.png"))
+  d <- make_docs()
+  docs <- quiet(read_documents(d, ocr = "off"))
+  expect_true(all(c("a", "sub/b", "c", "d", "e", "g", "h") %in% docs$id))
+  tx <- stats::setNames(docs$text, docs$id)
+  expect_match(tx[["c"]], "Asian drama"); expect_false(grepl("x=1", tx[["c"]]))
+  expect_equal(tx[["d"]], "Something else entirely")
+  expect_match(tx[["e"]], "Asian film"); expect_false(grepl("fonttbl|Arial", tx[["e"]]))
+  expect_match(tx[["g"]], "Hollywood film")
+  if ("f" %in% docs$id) expect_match(tx[["f"]], "Germany")
+  expect_true(docs$needs_ocr[docs$id == "h"])
+  r <- quiet(llm_categorize(d, cats, models = mm("mock-a"), output_dir = tmpout(), verbose = FALSE))
+  expect_true(r$consensus$empty[r$consensus$id == "h"])
+})
+test_that("vision input is confirmed before use", {
+  m <- quiet(check_model(mm("mock-vision"), vision = TRUE, verbose = FALSE))
+  expect_true(m$resolved$vision)
+  expect_error(quiet(check_model(mm("mock-a"), vision = TRUE, verbose = FALSE)), "text-only")
+  d <- tempfile("img"); dir.create(d)
+  writeBin(jsonlite::base64_dec(llmcategorize:::.probe_png$red), file.path(d, "r1.png"))
+  writeBin(jsonlite::base64_dec(llmcategorize:::.probe_png$blue), file.path(d, "b1.png"))
+  docs <- quiet(read_documents(d, ocr = "vision"))
+  expect_true(all(lengths(docs$images) == 1))
+  expect_error(quiet(llm_categorize(docs, c("red", "blue"), models = mm("mock-b"), output_dir = tmpout(), verbose = FALSE)), "image")
+  r <- quiet(llm_categorize(docs, c("red", "blue"), models = mm("mock-vision"), output_dir = tmpout(), verbose = FALSE))
+  expect_equal(r$consensus$label[match(c("r1", "b1"), r$consensus$id)], c("red", "blue"))
+})
+test_that("ocr = 'tesseract' explains when OCR is unavailable", {
+  if (requireNamespace("tesseract", quietly = TRUE)) skip("tesseract installed")
+  expect_error(read_documents(tempdir(), ocr = "tesseract"), "OCR is not available")
+})

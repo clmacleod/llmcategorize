@@ -1,0 +1,27 @@
+Package: llmcategorize
+Type: Package
+Title: Ensemble LLM Categorization, Coding and Theme Discovery for Text
+Version: 1.0.0
+Authors@R: person("Your", "Name", email = "you@example.org", role = c("aut", "cre"))
+Description: Classify, rate, multi-label code or extract fields from text
+    (data frame columns, character vectors, or folders of documents) with one
+    or more large language models. Works with local servers (LM Studio, Ollama,
+    llama.cpp, vLLM) and cloud APIs (OpenAI, Anthropic, Gemini, OpenRouter, or
+    any provider via 'ellmer'). Sends concurrent requests, tunes concurrency to
+    the detected hardware, caches every response so interrupted runs resume,
+    combines several models/runs into a consensus with agreement statistics,
+    validates results against reference fields, evaluates against human
+    labels, and discovers themes when categories are not known in advance.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Depends: R (>= 4.1.0)
+Imports: curl (>= 5.0.0), jsonlite, digest, stats, utils, tools
+Suggests: ellmer (>= 0.3.0), pdftools, tesseract, officer, xml2,
+        striprtf, readtext, magick, openxlsx, writexl, testthat (>=
+        3.0.0)
+Config/testthat/edition: 3
+RoxygenNote: 7.3.1
+NeedsCompilation: no
+Packaged: 2026-12-02 18:40:10 UTC; root
+Author: Your Name [aut, cre]
+Maintainer: Your Name <you@example.org>
